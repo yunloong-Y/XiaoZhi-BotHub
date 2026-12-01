@@ -574,16 +574,24 @@ extern "C" void app_main(void) {
     ESP_ERROR_CHECK(audio_init());
     ESP_ERROR_CHECK(camera_init());
 
-    /* 启动时扫描现有文件恢复计数，避免重启后 photo_000 重名覆盖旧照片 */
+    /* 开机清空存储：删除 /storage 下所有文件（照片+录音），每次开机从零开始 */
     {
         static char files[64][64];
-        int np = storage_list("/storage", ".jpg", files, 64);
-        int nw = storage_list("/storage", ".wav", files, 64);
+        int total = 0;
+        for (int ext = 0; ext < 2; ext++) {
+            const char* e = (ext == 0) ? ".jpg" : ".wav";
+            int n = storage_list("/storage", e, files, 64);
+            for (int i = 0; i < n; i++) {
+                if (storage_remove(files[i]) == ESP_OK) total++;
+            }
+        }
         LOCK_STATE();
-        g_state.photo_count = np;
-        g_state.record_count = nw;
+        g_state.photo_count = 0;
+        g_state.record_count = 0;
+        g_state.preview_index = 0;
+        g_state.playback_index = 0;
         UNLOCK_STATE();
-        ESP_LOGI(TAG, "restored counts: %d photos, %d recs", np, nw);
+        ESP_LOGI(TAG, "boot cleanup: removed %d files", total);
     }
 
     gpio_config_t btn = {
