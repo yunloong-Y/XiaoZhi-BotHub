@@ -12,7 +12,7 @@
 typedef enum {
     MODE_IDLE = 0,      /* 待机 */
     MODE_PHOTO,         /* 拍照中 */
-    MODE_RECORDING,     /* 录音中 */
+    MODE_RECORDING,     /* 录音中/录像中 */
     MODE_PLAYBACK,      /* 回放中 */
 } WorkMode;
 
@@ -22,12 +22,16 @@ struct AppState {
     int photo_count = 0;      /* 已拍照片数 */
     int record_count = 0;     /* 已录音数 */
     int playback_index = 0;   /* 当前回放文件序号 */
-    int preview_index = 0;    /* 当前照片预览序号 */
-    bool previewing = false;  /* 照片预览中（暂停状态栏刷新） */
     char last_message[96] = "";
 };
 
 AppState& app_state();
+
+/* 主程序状态辅助（app_main.cc 实现，各任务共用） */
+void app_set_busy(bool busy);
+bool app_is_busy(void);
+void app_set_message(const char* msg);
+void app_set_mode(WorkMode m);
 
 /* ---------------- 存储模块 storage.cc ---------------- */
 esp_err_t storage_init(void);
@@ -45,6 +49,18 @@ size_t storage_total_bytes(void);
 esp_err_t camera_init(void);
 /** 拍一张 JPEG，返回 malloc 后的缓冲区与长度；调用者须 free(*buf) */
 esp_err_t camera_take_jpeg(uint8_t** buf, size_t* len);
+
+/* ---------------- 视频模块 video_record.cc ---------------- */
+#define VIDEO_W 640
+#define VIDEO_H 480
+/** 录像中？ */
+bool video_is_recording(void);
+/** 请求停止当前录像 */
+void video_request_stop(void);
+/** 视频文件计数 */
+int video_count(void);
+/** 任务入口（独立大栈任务） */
+void video_task_entry(void);
 
 /* ---------------- 音频模块 audio_driver.cc ---------------- */
 esp_err_t audio_init(void);
@@ -89,5 +105,5 @@ bool wav_parse_header(const uint8_t* data, size_t len, WavHeader* out,
 esp_err_t display_init(void);
 /** 刷新屏幕：标题 + 若干行状态文本（最多 8 行） */
 void display_update(const char* title, const char* const* lines, int line_count);
-/** 全屏显示一张 RGB565 图像（尺寸须为 DISPLAY_WIDTH x DISPLAY_HEIGHT） */
-void display_show_image(const uint16_t* rgb565);
+/** 录像/拍照期间显示实时取景（RGB565，320x240；内部缩放） */
+void display_show_viewfinder(const uint16_t* rgb565, int w, int h);

@@ -220,8 +220,28 @@ void display_update(const char* title, const char* const* lines, int line_count)
     esp_lcd_panel_draw_bitmap(panel, 0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT, s_fb);
 }
 
-void display_show_image(const uint16_t* rgb565) {
-    if (!panel || !s_fb || !rgb565) return;
-    memcpy(s_fb, rgb565, (size_t)DISPLAY_WIDTH * DISPLAY_HEIGHT * sizeof(uint16_t));
+void display_show_viewfinder(const uint16_t* rgb565, int w, int h) {
+    if (!panel || !s_fb || !rgb565 || w <= 0 || h <= 0) return;
+    if (w == DISPLAY_WIDTH && h == DISPLAY_HEIGHT) {
+        memcpy(s_fb, rgb565, (size_t)DISPLAY_WIDTH * DISPLAY_HEIGHT * sizeof(uint16_t));
+    } else {
+        /* 中心裁剪到屏幕比例后满屏（源可能更大或更小，小图居中） */
+        int cw = w > DISPLAY_WIDTH ? DISPLAY_WIDTH : w;
+        int ch = h > DISPLAY_HEIGHT ? DISPLAY_HEIGHT : h;
+        /* 保持 4:3 裁剪窗口 */
+        if ((int64_t)cw * DISPLAY_HEIGHT > (int64_t)ch * DISPLAY_WIDTH) {
+            cw = (int)((int64_t)ch * DISPLAY_WIDTH / DISPLAY_HEIGHT);
+        } else {
+            ch = (int)((int64_t)cw * DISPLAY_HEIGHT / DISPLAY_WIDTH);
+        }
+        int dx = (w - cw) / 2;
+        int dy = (h - ch) / 2;
+        memset(s_fb, 0, (size_t)DISPLAY_WIDTH * DISPLAY_HEIGHT * sizeof(uint16_t));
+        for (int y = 0; y < ch; y++) {
+            memcpy(s_fb + (size_t)y * DISPLAY_WIDTH + (DISPLAY_WIDTH - cw) / 2,
+                   rgb565 + (size_t)(y + dy) * w + dx,
+                   (size_t)cw * 2);
+        }
+    }
     esp_lcd_panel_draw_bitmap(panel, 0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT, s_fb);
 }

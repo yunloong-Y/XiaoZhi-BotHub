@@ -7,6 +7,7 @@ idf_component_register(
         "storage.cc"
         "wav_codec.cc"
         "display_driver.cc"
+        "video_record.cc"
     INCLUDE_DIRS "."
     REQUIRES
         esp_driver_gpio
